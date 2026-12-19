@@ -73,6 +73,7 @@ jobs:
       # you start the run yourself and want to say which.
       mode: ${{ inputs.mode || 'auto' }}
       reset: ${{ inputs.reset || false }}
+      destroy: true
 
   config:
     name: "section · config"
