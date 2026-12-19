@@ -7,6 +7,10 @@ on:
         description: The lab folder to test and build
         required: true
         type: string
+    outputs:
+      tests:
+        description: How many tests passed
+        value: ${{ jobs.test.outputs.tests }}
 
 permissions:
   contents: read
@@ -21,7 +25,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: pip-${{ runner.os }}
+          key: pip-${{ runner.os }}-${{ hashFiles(format('{0}/requirements*.txt', inputs.folder)) }}
+          restore-keys: pip-${{ runner.os }}-
       - uses: ./.github/actions/install
         with:
           folder: ${{ inputs.folder }}
