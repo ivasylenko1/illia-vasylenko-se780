@@ -1,5 +1,5 @@
 # Catshop
-So this is the project I worked with for the SE780 - CI/CID basics course. Catshop is. simple Pyton app with PostgreSQL as a database. The pipeline I created builds it, and then deploys on the server we use for our course.
+So this is the project I worked with for the SE780 - CI/CD basics course. Catshop is a simple Pyton app with PostgreSQL as a database. The pipeline I created builds it, and then deploys on the server we use for our course.
 
 ## Where things are
 
@@ -11,13 +11,13 @@ So this is the project I worked with for the SE780 - CI/CID basics course. Catsh
 
 `lab-05/modules/stack` - one environment, then `lab-05/envs` uses it for integration and prod.
 
-`lab-06/QUERIES.md` questions and numerical answers to them regarding the app .
+`lab-06/QUERIES.md` questions and numerical answers to them regarding the app.
 
 labs 1 to 4 have their PR and are not merged to main.
 
 ## Secrets and state
 
-The passwords are in GitHub Environments, env was never pushed.
+The passwords are in GitHub Environments, env was never pushed, Terraform state is on our course server
 
 Integration: https://grizik.tech/ivasylenko1/integration/cats
 
