@@ -20,12 +20,17 @@ Do not change this file in lab 5. Lab 6 changes it, and that is lab 6.
 """
 import hashlib
 import json
+import logging
 import os
 import socket
 import time
+import uuid
 from pathlib import Path
 
-from flask import Flask, jsonify, request
+from flask import Flask, g, has_request_context, jsonify, request
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from werkzeug.exceptions import HTTPException
+from werkzeug.serving import run_simple
 
 app = Flask(__name__)
 
@@ -66,6 +71,22 @@ CATALOGUE = [
     {"sku": "cat-004", "name": "Murchyk", "price": 29.0},
     {"sku": "cat-005", "name": "Lapka", "price": 61.0},
 ]
+
+
+REQUESTS = Counter("app_requests_total", "Requests by route and status", ["route", "status"])
+ERRORS = Counter("app_errors_total", "Requests that ended with a 5xx status")
+LATENCY = Histogram(
+    "app_request_seconds",
+    "Time to answer a request",
+    buckets=[0.001, 0.0025, 0.005, 0.01, 0.015, 0.02, 0.03, 0.05, 0.1, 0.25, 1],
+)
+
+
+def log(level, message, **fields):
+    line = {"level": level, "message": message, "env": APP_ENV}
+    if has_request_context():
+        line["request_id"] = g.request_id
+    print(json.dumps({**line, **fields}), flush=True)
 
 
 def fingerprint(value):
@@ -118,12 +139,12 @@ def init_db():
                     "CREATE TABLE IF NOT EXISTS visits ("
                     "  id serial PRIMARY KEY, at timestamptz DEFAULT now())"
                 )
-            print(f"db ready after {attempt} attempt(s)", flush=True)
+            log("info", "db ready", attempt=attempt)
             return True
         except Exception as exc:  # noqa: BLE001 — any driver error means "not yet"
-            print(f"db not ready ({attempt}/{DB_RETRIES}): {exc}", flush=True)
+            log("warning", "db not ready", attempt=attempt, error=str(exc)[:200])
             time.sleep(1)
-    print("giving up on the database — /visits will answer 503", flush=True)
+    log("error", "giving up on the database, /visits will answer 503")
     return False
 
 
@@ -142,6 +163,44 @@ def bump_file():
 
 
 # ── routes ───────────────────────────────────────────────────────────────────
+@app.before_request
+def start_request():
+    g.request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+    g.start = time.perf_counter()
+    g.route = request.url_rule.rule if request.url_rule else "unmatched"
+    if g.route not in ("/health", "/metrics"):
+        log("info", "request started", method=request.method, path=request.path)
+
+
+@app.after_request
+def finish_request(response):
+    response.headers["X-Request-ID"] = g.request_id
+    if g.route in ("/health", "/metrics"):
+        return response
+    seconds = time.perf_counter() - g.start
+    REQUESTS.labels(g.route, response.status_code).inc()
+    LATENCY.observe(seconds)
+    level = "info"
+    if response.status_code >= 500:
+        ERRORS.inc()
+        level = "error"
+    log(level, "request finished", route=g.route, status=response.status_code, seconds=round(seconds, 4))
+    return response
+
+
+@app.errorhandler(Exception)
+def handle_error(exc):
+    if isinstance(exc, HTTPException):
+        return exc
+    log("error", "unhandled error", error=repr(exc))
+    return jsonify(error="internal error"), 500
+
+
+@app.get("/metrics")
+def metrics():
+    return generate_latest(), 200, {"Content-Type": CONTENT_TYPE_LATEST}
+
+
 @app.get("/health")
 def health():
     """Liveness. Says nothing about the database, on purpose."""
@@ -221,11 +280,8 @@ if __name__ == "__main__":
     if DATABASE_URL:
         init_db()
     port = int(os.environ.get("PORT", "8080"))
-    print(
-        f"catshop up on {port} env={APP_ENV} config={config_hash()} "
-        f"store={'postgres' if DATABASE_URL else COUNTER_FILE}",
-        flush=True,
-    )
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)
+    log("info", "catshop up", port=port, config=config_hash())
     # Threaded, single process. One process is why a counter in memory is a
     # counter, which matters the moment lab 6 adds one.
-    app.run(host="0.0.0.0", port=port, threaded=True)
+    run_simple("0.0.0.0", port, app, threaded=True)

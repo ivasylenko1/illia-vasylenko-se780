@@ -10,10 +10,17 @@ server {
     }
 
 %{ for env in envs ~}
-    location /${env}/ {
-        set $gateway illia-${env}-gateway;
+    location /${env}/metrics {
+        if ($http_x_forwarded_for != "") { return 403; }
+        set $proxy illia-${env}-proxy;
         rewrite ^/${env}/(.*)$ /$1 break;
-        proxy_pass http://$gateway;
+        proxy_pass http://$proxy;
+    }
+
+    location /${env}/ {
+        set $proxy illia-${env}-proxy;
+        rewrite ^/${env}/(.*)$ /$1 break;
+        proxy_pass http://$proxy;
     }
 
 %{ endfor ~}
