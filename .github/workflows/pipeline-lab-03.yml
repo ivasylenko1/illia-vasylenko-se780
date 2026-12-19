@@ -1,0 +1,30 @@
+name: pipeline-lab-03
+
+on:
+  push:
+    paths:
+      - "lab-03/**"
+      - ".github/workflows/pipeline-lab-03.yml"
+      - ".github/workflows/_build-and-test.yml"
+      - ".github/actions/install/**"
+  pull_request:
+    paths:
+      - "lab-03/**"
+      - ".github/workflows/pipeline-lab-03.yml"
+      - ".github/workflows/_build-and-test.yml"
+      - ".github/actions/install/**"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/_build-and-test.yml
+    with:
+      folder: lab-03
+
+  report:
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "Tests - ${{ needs.check.outputs.tests }}" | tee -a "$GITHUB_STEP_SUMMARY"
