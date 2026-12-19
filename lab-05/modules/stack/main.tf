@@ -67,8 +67,8 @@ resource "docker_container" "app" {
   }
 }
 
-resource "docker_container" "gateway" {
-  name  = "${local.name}-gateway"
+resource "docker_container" "proxy" {
+  name  = "${local.name}-proxy"
   image = docker_image.nginx.image_id
 
   upload {
