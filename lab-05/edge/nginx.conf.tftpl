@@ -1,0 +1,21 @@
+resolver 127.0.0.11 valid=10s ipv6=off;
+
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+
+    location = /health {
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+%{ for env in envs ~}
+    location /${env}/ {
+        set $gateway illia-${env}-gateway;
+        rewrite ^/${env}/(.*)$ /$1 break;
+        proxy_pass http://$gateway;
+    }
+
+%{ endfor ~}
+    location / { try_files /meme.jpg =404; }
+}
