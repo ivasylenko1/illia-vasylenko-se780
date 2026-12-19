@@ -1,0 +1,1 @@
+ghcr.io/ivasylenko1/catshop-lab-02@sha256:d3c107b0792eec10d81869344474cd39a51df361bf1d7e414f4f3232b4c4ce71
